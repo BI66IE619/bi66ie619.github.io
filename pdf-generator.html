@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BI6DIGITAL — Client PDF & Document Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #0a0a0a;
+      --paper: #ffffff;
+      --muted: #525252;
+      --grid-line: rgba(10, 10, 10, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      border-radius: 0px !important; /* Sharp architectural corners matching BI6DIGITAL */
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--ink);
+      background-color: #f3f3f3;
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: 28px 28px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Exact US Letter Paper Sheet (8.5in x 11in) */
+    .doc-sheet {
+      width: 8.5in;
+      height: 11in;
+      background: #ffffff;
+      border: 2.5px solid #0a0a0a;
+      margin: 0 auto 28px auto;
+      padding: 0.55in 0.6in 0.45in 0.6in;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Responsive scaling on smaller screens while preserving 8.5x11 ratio */
+    @media screen and (max-width: 860px) {
+      .sheet-scroll-wrap {
+        overflow-x: auto;
+        padding: 0 12px;
+      }
+    }
+
+    /* Seamless Inline Editing */
+    [contenteditable="true"] {
+      outline: none;
+      transition: background-color 0.12s ease;
+      cursor: text;
+    }
+
+    [contenteditable="true"]:hover {
+      background-color: #f4f4f5;
+    }
+
+    [contenteditable="true"]:focus {
+      background-color: #fef08a;
+      box-shadow: inset 0 -2px 0 #0a0a0a;
+    }
+
+    .fill-token {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      background-color: #f4f4f5;
+      padding: 1px 5px;
+      border-bottom: 1.5px solid #0a0a0a;
+      display: inline-block;
+      min-width: 48px;
+    }
+
+    /* Bold Table Rules */
+    .bi6-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .bi6-table th,
+    .bi6-table td {
+      border: 1.5px solid #0a0a0a;
+      padding: 7px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .bi6-table th {
+      background-color: #0a0a0a;
+      color: #ffffff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 8.5pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .meta-key {
+      background-color: #f7f7f7;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 8pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      width: 22%;
+    }
+
+    /* Custom Checkbox */
+    .bi6-check {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #0a0a0a;
+      background: #ffffff;
+      cursor: pointer;
+      display: inline-grid;
+      place-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .bi6-check::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      background-color: #0a0a0a;
+      transform: scale(0);
+      transition: transform 0.1s ease-in-out;
+    }
+
+    .bi6-check:checked::before {
+      transform: scale(1);
+    }
+
+    /* Print Configuration: Zero Chrome, Exact 1-Page Letter PDFs */
+    @page {
+      size: letter portrait;
+      margin: 0;
+    }
+
+    @media print {
+      html, body {
+        background: #ffffff !important;
+        background-image: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 8.5in !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .sheet-scroll-wrap {
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+      }
+
+      .doc-sheet {
+        width: 8.5in !important;
+        height: 11in !important;
+        margin: 0 !important;
+        border: none !important;
+        padding: 0.5in 0.55in 0.42in 0.55in !important;
+        page-break-after: always;
+        break-after: page;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+
+      .doc-sheet:last-of-type {
+        page-break-after: auto;
+        break-after: auto;
+      }
+
+      .doc-sheet.print-hidden {
+        display: none !important;
+      }
+
+      .fill-token {
+        background-color: transparent !important;
+        border-bottom: none !important;
+        padding: 0 !important;
+      }
+
+      [contenteditable="true"]:hover,
+      [contenteditable="true"]:focus {
+        background-color: transparent !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP CONTROL STUDIO BAR (HIDDEN ON PRINT) -->
+  <header class="no-print sticky top-0 z-50 bg-white border-b-2 border-[#0a0a0a]">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="bg-[#0a0a0a] text-white px-2.5 py-1 font-display font-extrabold text-lg tracking-tight">
+          BI6DIGITAL
+        </div>
+        <div>
+          <div class="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#0a0a0a]">
+            CLIENT PDF GENERATOR
+          </div>
+          <div class="text-[11px] text-neutral-600">
+            Fill fields below or click directly on any text inside the pages
+          </div>
+        </div>
+      </div>
+
+      <!-- Document View Tabs -->
+      <nav class="flex flex-wrap items-center border-2 border-[#0a0a0a] bg-white" aria-label="Document Selector">
+        <button type="button" data-tab="all" class="tab-btn px-3 py-1.5 font-mono-code text-xs font-bold uppercase bg-[#0a0a0a] text-white border-r border-[#0a0a0a] cursor-pointer">
+          All 4 Docs
+        </button>
+        <button type="button" data-tab="contract" class="tab-btn px-3 py-1.5 font-mono-code text-xs font-bold uppercase text-[#0a0a0a] hover:bg-neutral-100 border-r border-[#0a0a0a] cursor-pointer">
+          1. Contract
+        </button>
+        <button type="button" data-tab="welcome" class="tab-btn px-3 py-1.5 font-mono-code text-xs font-bold uppercase text-[#0a0a0a] hover:bg-neutral-100 border-r border-[#0a0a0a] cursor-pointer">
+          2. Welcome
+        </button>
+        <button type="button" data-tab="invoice" class="tab-btn px-3 py-1.5 font-mono-code text-xs font-bold uppercase text-[#0a0a0a] hover:bg-neutral-100 border-r border-[#0a0a0a] cursor-pointer">
+          3. Invoice
+        </button>
+        <button type="button" data-tab="thankyou" class="tab-btn px-3 py-1.5 font-mono-code text-xs font-bold uppercase text-[#0a0a0a] hover:bg-neutral-100 cursor-pointer">
+          4. Thank-You
+        </button>
+      </nav>
+
+      <!-- Global Actions -->
+      <div class="flex items-center gap-2">
+        <button type="button" id="toggleDrawerBtn" class="px-3 py-2 border-2 border-[#0a0a0a] bg-white hover:bg-neutral-100 font-mono-code text-xs font-bold uppercase cursor-pointer">
+          Hide Auto-Fill
+        </button>
+        <button type="button" id="resetDefaultsBtn" class="px-3 py-2 border-2 border-[#0a0a0a] bg-white hover:bg-neutral-100 font-mono-code text-xs font-bold uppercase cursor-pointer">
+          Reset
+        </button>
+        <button type="button" id="printAllBtn" class="px-4 py-2 border-2 border-[#0a0a0a] bg-[#0a0a0a] text-white hover:bg-neutral-800 font-mono-code text-xs font-bold uppercase tracking-wider cursor-pointer">
+          Print / Save PDF
+        </button>
+      </div>
+    </div>
+
+    <!-- SHARED CLIENT AUTO-FILL BAR -->
+    <div id="autoFillDrawer" class="border-t-2 border-[#0a0a0a] bg-neutral-50">
+      <div class="max-w-7xl mx-auto px-4 py-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="font-mono-code text-[11px] font-bold uppercase tracking-wider text-[#0a0a0a]">
+            Shared Client Info (Auto-Syncs Across All 4 Pages)
+          </span>
+          <span id="depositPreviewBadge" class="font-mono-code text-[11px] font-bold bg-white border border-[#0a0a0a] px-2 py-0.5">
+            Total: $400 • 40% Deposit: $160 • 60% Final: $240
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-2.5">
+          <div>
+            <label class="block font-mono-code text-[10px] font-bold uppercase mb-1">Client Name</label>
+            <input type="text" id="inClientName" placeholder="[Client Name]" class="w-full border-2 border-[#0a0a0a] bg-white px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:bg-yellow-50" />
+          </div>
+          <div>
+            <label class="block font-mono-code text-[10px] font-bold uppercase mb-1">Business Name</label>
+            <input type="text" id="inBusinessName" placeholder="[Business Name]" class="w-full border-2 border-[#0a0a0a] bg-white px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:bg-yellow-50" />
+          </div>
+          <div>
+            <label class="block font-mono-code text-[10px] font-bold uppercase mb-1">Client Phone</label>
+            <input type="text" id="inClientPhone" placeholder="[619-555-0199]" class="w-full border-2 border-[#0a0a0a] bg-white px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:bg-yellow-50" />
+          </div>
+          <div>
+            <label class="block font-mono-code text-[10px] font-bold uppercase mb-1">Client Email</label>
+            <input type="text" id="inClientEmail" placeholder="[client@email.com]" class="w-full border-2 border-[#0a0a0a] bg-white px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:bg-yellow-50" />
+          </div>
+          <div>
+            <label class="block font-mono-code text-[10px] font-bold uppercase mb-1">Agreement / Inv #</label>
+            <input type="text" id="inDocNumber" value="BI6-001" class="w-full border-2 border-[#0a0a0a] bg-white px-2.5 py-1.5 text-xs font-mono-code font-bold focus:outline-none focus:bg-yellow-50" />
+          </div>
+          <div>
+            <label class="block font-mono-code text-[10px] font-bold uppercase mb-1">Agreement Date</label>
+            <input type="text" id="inDate" placeholder="[Dec 11, 2026]" class="w-full border-2 border-[#0a0a0a] bg-white px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:bg-yellow-50" />
+          </div>
+          <div>
+            <label class="block font-mono-code text-[10px] font-bold uppercase mb-1">Package / Tier</label>
+            <input type="text" id="inTier" value="Custom Local Business Site" class="w-full border-2 border-[#0a0a0a] bg-white px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:bg-yellow-50" />
+          </div>
+          <div>
+            <label class="block font-mono-code text-[10px] font-bold uppercase mb-1">Total Price ($)</label>
+            <input type="number" id="inPrice" value="400" min="0" step="10" class="w-full border-2 border-[#0a0a0a] bg-white px-2.5 py-1.5 text-xs font-mono-code font-bold focus:outline-none focus:bg-yellow-50" />
+          </div>
+          <div>
+            <label class="block font-mono-code text-[10px] font-bold uppercase mb-1">Invoice Milestone</label>
+            <select id="inMilestone" class="w-full border-2 border-[#0a0a0a] bg-white px-2 py-1.5 text-xs font-mono-code font-bold focus:outline-none focus:bg-yellow-50">
+              <option value="deposit">40% Deposit Due</option>
+              <option value="final">60% Final Balance</option>
+              <option value="full">100% Full Payment</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-mono-code text-[10px] font-bold uppercase mb-1">Due Date</label>
+            <input type="text" id="inDueDate" placeholder="[Upon Receipt]" class="w-full border-2 border-[#0a0a0a] bg-white px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:bg-yellow-50" />
+          </div>
+          <div>
+            <label class="block font-mono-code text-[10px] font-bold uppercase mb-1">Est. Timeline</label>
+            <input type="text" id="inTimeline" value="7–10 business days" class="w-full border-2 border-[#0a0a0a] bg-white px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:bg-yellow-50" />
+          </div>
+          <div>
+            <label class="block font-mono-code text-[10px] font-bold uppercase mb-1">Client Live URL</label>
+            <input type="text" id="inClientUrl" placeholder="[clientbusiness.com]" class="w-full border-2 border-[#0a0a0a] bg-white px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:bg-yellow-50" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- WORKSPACE AREA -->
+  <main class="sheet-scroll-wrap py-7">
+
+    <!-- ===================================================================== -->
+    <!-- DOCUMENT 1: CLIENT CONTRACT                                           -->
+    <!-- ===================================================================== -->
+    <div class="max-w-[8.5in] mx-auto mb-2 flex justify-between items-center no-print px-1">
+      <span class="font-mono-code text-xs font-bold uppercase tracking-wider bg-white border border-[#0a0a0a] px-2 py-0.5">
+        Document 01 / 04 — Client Service Agreement
+      </span>
+      <button type="button" onclick="printSingleDoc('sheet-contract')" class="font-mono-code text-xs font-bold uppercase bg-white hover:bg-[#0a0a0a] hover:text-white border-2 border-[#0a0a0a] px-3 py-1 cursor-pointer transition-colors">
+        Print This Page Only
+      </button>
+    </div>
+
+    <section id="sheet-contract" class="doc-sheet" data-doc="contract">
+      <div>
+        <!-- Header -->
+        <div class="border-b-[3px] border-[#0a0a0a] pb-3 mb-4 flex justify-between items-end">
+          <div>
+            <div class="font-display font-black text-3xl tracking-tight leading-none uppercase">BI6DIGITAL</div>
+            <div class="font-mono-code text-[9pt] uppercase tracking-widest mt-1 text-neutral-700">
+              Custom Web Solutions • National City / San Diego
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="bg-[#0a0a0a] text-white font-mono-code text-[9.5pt] font-bold uppercase tracking-wider px-3 py-1 inline-block">
+              CLIENT AGREEMENT
+            </div>
+            <div class="font-mono-code text-[8.5pt] font-bold mt-1">
+              AGREEMENT NO.: <span contenteditable="true" class="sync-doc-no">[BI6-001]</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Opening Line -->
+        <p class="text-[10pt] leading-snug mb-3">
+          This agreement is dated <span contenteditable="true" class="fill-token sync-date">[Date]</span> and is between <strong>BI6DIGITAL</strong> (the Agency) and:
+        </p>
+
+        <!-- Client & Agreement 2x2 Bordered Grid -->
+        <table class="bi6-table text-[9.5pt] mb-4">
+          <tbody>
+            <tr>
+              <td class="meta-key">Client Name</td>
+              <td style="width: 32%;"><span contenteditable="true" class="fill-token sync-client-name">[Client Name]</span></td>
+              <td class="meta-key" style="width: 18%;">Phone</td>
+              <td style="width: 28%;"><span contenteditable="true" class="fill-token sync-client-phone">[Client Phone]</span></td>
+            </tr>
+            <tr>
+              <td class="meta-key">Business Name</td>
+              <td><span contenteditable="true" class="fill-token sync-business-name">[Business Name]</span></td>
+              <td class="meta-key">Email</td>
+              <td><span contenteditable="true" class="fill-token sync-client-email">[Client Email]</span></td>
+            </tr>
+            <tr>
+              <td class="meta-key">Agreement No.</td>
+              <td><span contenteditable="true" class="fill-token sync-doc-no">[BI6-001]</span></td>
+              <td class="meta-key">Package / Tier</td>
+              <td><span contenteditable="true" class="fill-token sync-tier">Custom Local Business Site</span></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Terms & Scope -->
+        <div class="border-b-2 border-[#0a0a0a] pb-1 mb-2.5 flex justify-between items-center">
+          <h2 class="font-display font-extrabold text-[11pt] uppercase tracking-wide m-0">Scope of Work &amp; Agreement Terms</h2>
+          <span class="font-mono-code text-[8pt] uppercase text-neutral-600">Standard Terms</span>
+        </div>
+
+        <div class="space-y-2.5 text-[9.5pt] leading-[1.42]">
+          <div class="border border-[#0a0a0a] p-2.5 bg-neutral-50">
+            <div class="font-mono-code text-[8.5pt] font-bold uppercase mb-1">1. Scope of Work</div>
+            <div contenteditable="true">
+              BI6DIGITAL will design, develop, and deploy a fast, custom, mobile-responsive website for <strong class="sync-business-name">[Business Name]</strong>. Includes custom layout (no bloated templates), mobile &amp; desktop optimization, click-to-call &amp; contact integration, and basic local SEO setup.
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="border border-[#0a0a0a] p-2.5">
+              <div class="font-mono-code text-[8.5pt] font-bold uppercase mb-1">2. Price &amp; Payment Split</div>
+              <div contenteditable="true">
+                Total project fee is <strong>$<span class="sync-price-total">400</span></strong>:
+                <br>• <strong>40% Deposit ($<span class="sync-price-deposit">160</span>)</strong> due before work starts.
+                <br>• <strong>60% Final Balance ($<span class="sync-price-final">240</span>)</strong> due on delivery/launch.
+                <br><span class="text-[8.5pt] text-neutral-700">Payment accepted via local cash pickup.</span>
+              </div>
+            </div>
+
+            <div class="border border-[#0a0a0a] p-2.5">
+              <div class="font-mono-code text-[8.5pt] font-bold uppercase mb-1">3. Revisions &amp; Timeline</div>
+              <div contenteditable="true">
+                • <strong>Revisions:</strong> Up to <strong>2 revision rounds</strong> included after the initial draft is presented.
+                <br>• <strong>Timeline:</strong> Estimated <strong class="sync-timeline">7–10 business days</strong> from receipt of deposit and all client materials.
+              </div>
+            </div>
+          </div>
+
+          <div class="border border-[#0a0a0a] p-2.5">
+            <div class="font-mono-code text-[8.5pt] font-bold uppercase mb-1">4. What the Client Provides</div>
+            <div contenteditable="true">
+              The Client agrees to supply logo files, photos, business details (hours, address, services, phone), and page text/copy before development begins. Timeline pauses while waiting for client assets or revision feedback.
+            </div>
+          </div>
+
+          <div class="border border-[#0a0a0a] p-2.5">
+            <div class="font-mono-code text-[8.5pt] font-bold uppercase mb-1">5. Ownership &amp; Cancellation Policy</div>
+            <div contenteditable="true">
+              • <strong>Site Ownership:</strong> Full ownership rights to the website design, code, and files transfer to the Client immediately once the full balance is paid.
+              <br>• <strong>Non-Refundable Deposit:</strong> If the Client cancels the project after work has started, the 40% upfront deposit ($<span class="sync-price-deposit">160</span>) is non-refundable to cover initial design and development work.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Signature Block & Footer -->
+      <div>
+        <div class="font-mono-code text-[8.5pt] font-bold uppercase mb-1.5">6. Signatures &amp; Authorization</div>
+        <table class="bi6-table text-[9pt] mb-3">
+          <thead>
+            <tr>
+              <th style="width: 50%;">Client Authorization</th>
+              <th style="width: 50%;">Agency Representative (BI6DIGITAL)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="height: 36px; vertical-align: bottom;">
+                <strong>Signature:</strong> _____________________________
+              </td>
+              <td style="height: 36px; vertical-align: bottom;">
+                <strong>Signature:</strong> _____________________________
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <strong>Printed Name:</strong> <span contenteditable="true" class="sync-client-name">[Client Name]</span>
+              </td>
+              <td>
+                <strong>Printed Name:</strong> <span contenteditable="true">Biggie — Owner, BI6DIGITAL</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <strong>Date:</strong> <span contenteditable="true" class="sync-date">[Date]</span>
+              </td>
+              <td>
+                <strong>Date:</strong> <span contenteditable="true" class="sync-date">[Date]</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <footer class="border-t-2 border-[#0a0a0a] pt-2 flex justify-between items-center font-mono-code text-[8pt] uppercase text-neutral-700">
+          <span>BI6DIGITAL • bi6digital.com • 619-806-3504</span>
+          <span>National City / San Diego • Page 1 of 1</span>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- DOCUMENT 2: WELCOME DOCUMENT                                          -->
+    <!-- ===================================================================== -->
+    <div class="max-w-[8.5in] mx-auto mb-2 mt-6 flex justify-between items-center no-print px-1">
+      <span class="font-mono-code text-xs font-bold uppercase tracking-wider bg-white border border-[#0a0a0a] px-2 py-0.5">
+        Document 02 / 04 — Client Welcome &amp; Onboarding
+      </span>
+      <button type="button" onclick="printSingleDoc('sheet-welcome')" class="font-mono-code text-xs font-bold uppercase bg-white hover:bg-[#0a0a0a] hover:text-white border-2 border-[#0a0a0a] px-3 py-1 cursor-pointer transition-colors">
+        Print This Page Only
+      </button>
+    </div>
+
+    <section id="sheet-welcome" class="doc-sheet" data-doc="welcome">
+      <div>
+        <!-- Header -->
+        <div class="border-b-[3px] border-[#0a0a0a] pb-3 mb-4 flex justify-between items-end">
+          <div>
+            <div class="font-display font-black text-3xl tracking-tight leading-none uppercase">BI6DIGITAL</div>
+            <div class="font-mono-code text-[9pt] uppercase tracking-widest mt-1 text-neutral-700">
+              Custom Web Solutions • National City / San Diego
+            </div>
+          </div>
+          <div class="border-2 border-[#0a0a0a] font-mono-code text-[9pt] font-bold uppercase tracking-wider px-3 py-1">
+            CLIENT WELCOME &amp; ONBOARDING
+          </div>
+        </div>
+
+        <!-- Greeting -->
+        <div class="mb-4">
+          <h1 class="font-display font-extrabold text-[22pt] leading-tight tracking-tight mb-1.5">
+            Welcome aboard, <span contenteditable="true" class="sync-client-name">[Client Name]</span>.
+          </h1>
+          <p contenteditable="true" class="text-[9.8pt] text-neutral-800 leading-snug">
+            Thanks for choosing BI6DIGITAL to build the new website for <strong class="sync-business-name">[Business Name]</strong>. Here is a quick breakdown of what you purchased, our step-by-step build timeline, and the materials I need from you to get started.
+          </p>
+        </div>
+
+        <!-- Highlight Box: What You Purchased -->
+        <div class="border-[2.5px] border-[#0a0a0a] bg-[#0a0a0a] text-white p-3.5 mb-4 flex justify-between items-center">
+          <div>
+            <div class="font-mono-code text-[8pt] uppercase tracking-widest text-neutral-300">What You Purchased (Tier / Package)</div>
+            <div contenteditable="true" class="font-display font-extrabold text-[14pt] mt-0.5 sync-tier">
+              Custom Local Business Site
+            </div>
+          </div>
+          <div class="text-right font-mono-code">
+            <div class="text-[8pt] uppercase text-neutral-300">Total Package</div>
+            <div class="text-[15pt] font-extrabold">$<span contenteditable="true" class="sync-price-total">400</span></div>
+          </div>
+        </div>
+
+        <!-- Two-Column Grid: Pages/Features & Timeline -->
+        <div class="grid grid-cols-2 gap-3.5 mb-4">
+          <!-- Left: Pages & Features Included -->
+          <div class="border-2 border-[#0a0a0a] p-3">
+            <div class="font-mono-code text-[8.5pt] font-bold uppercase border-b-2 border-[#0a0a0a] pb-1 mb-2">
+              Pages &amp; Features Included
+            </div>
+            <ul contenteditable="true" class="text-[9.2pt] space-y-1.5 pl-4 list-disc">
+              <li><strong>Custom Pages:</strong> Home, Services, About &amp; Contact</li>
+              <li><strong>Mobile-First Design:</strong> Fast loading on phones &amp; desktops</li>
+              <li><strong>Lead Actions:</strong> Click-to-call buttons &amp; inquiry form</li>
+              <li><strong>Local SEO Basics:</strong> Google-ready titles, meta &amp; speed</li>
+              <li><strong>2 Revision Rounds:</strong> Fine-tune layout &amp; text before launch</li>
+            </ul>
+          </div>
+
+          <!-- Right: Project Timeline -->
+          <div class="border-2 border-[#0a0a0a] p-3">
+            <div class="font-mono-code text-[8.5pt] font-bold uppercase border-b-2 border-[#0a0a0a] pb-1 mb-2">
+              Project Timeline (<span contenteditable="true" class="sync-timeline">7–10 business days</span>)
+            </div>
+            <div contenteditable="true" class="text-[9pt] space-y-1.5">
+              <div><strong>Step 1 — Deposit &amp; Asset Handoff:</strong> Lock in your build slot &amp; send logo/photos/text.</div>
+              <div><strong>Step 2 — First Draft Preview:</strong> I build your live preview link for review.</div>
+              <div><strong>Step 3 — Up to 2 Revision Rounds:</strong> You request any tweaks or edits.</div>
+              <div><strong>Step 4 — Final Balance &amp; Launch:</strong> Remaining 60% paid &amp; site goes live.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Needed From You -->
+        <div class="border-2 border-[#0a0a0a] p-3.5 mb-3">
+          <div class="flex justify-between items-center border-b-2 border-[#0a0a0a] pb-1 mb-2.5">
+            <span class="font-mono-code text-[9pt] font-bold uppercase">What I Need From You to Start</span>
+            <span class="font-mono-code text-[8pt] uppercase text-neutral-600">Check off as sent</span>
+          </div>
+          <div class="space-y-2 text-[9.3pt]">
+            <label class="flex items-start gap-2.5">
+              <input type="checkbox" class="bi6-check" />
+              <span contenteditable="true"><strong>Logo Files:</strong> High-resolution PNG, SVG, or vector logo (transparent background preferred).</span>
+            </label>
+            <label class="flex items-start gap-2.5">
+              <input type="checkbox" class="bi6-check" />
+              <span contenteditable="true"><strong>Photos:</strong> Clear photos of your work, storefront, team, equipment, or finished jobs.</span>
+            </label>
+            <label class="flex items-start gap-2.5">
+              <input type="checkbox" class="bi6-check" />
+              <span contenteditable="true"><strong>Business Info:</strong> Exact business name, phone number, email, hours, and city/service area.</span>
+            </label>
+            <label class="flex items-start gap-2.5">
+              <input type="checkbox" class="bi6-check" />
+              <span contenteditable="true"><strong>Page Text / Copy:</strong> List of services, pricing notes, or any specific wording you want included.</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- How to Reach Me & Footer -->
+      <div>
+        <div class="border-2 border-[#0a0a0a] bg-neutral-100 p-3 mb-3">
+          <div class="font-mono-code text-[8.5pt] font-bold uppercase mb-1">How to Reach Me &amp; Send Files</div>
+          <div contenteditable="true" class="text-[9.5pt]">
+            Text or email your logo, photos, and business info anytime—I respond quickly:
+            <div class="font-mono-code text-[9pt] font-bold mt-1">
+              Biggie • 619-806-3504 • andersonbiggie2011@gmail.com • bi6digital.com
+            </div>
+          </div>
+        </div>
+
+        <footer class="border-t-2 border-[#0a0a0a] pt-2 flex justify-between items-center font-mono-code text-[8pt] uppercase text-neutral-700">
+          <span>BI6DIGITAL • Client Onboarding Guide</span>
+          <span>National City / San Diego • Page 1 of 1</span>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- DOCUMENT 3: INVOICE                                                   -->
+    <!-- ===================================================================== -->
+    <div class="max-w-[8.5in] mx-auto mb-2 mt-6 flex justify-between items-center no-print px-1">
+      <span class="font-mono-code text-xs font-bold uppercase tracking-wider bg-white border border-[#0a0a0a] px-2 py-0.5">
+        Document 03 / 04 — Official Invoice
+      </span>
+      <button type="button" onclick="printSingleDoc('sheet-invoice')" class="font-mono-code text-xs font-bold uppercase bg-white hover:bg-[#0a0a0a] hover:text-white border-2 border-[#0a0a0a] px-3 py-1 cursor-pointer transition-colors">
+        Print This Page Only
+      </button>
+    </div>
+
+    <section id="sheet-invoice" class="doc-sheet" data-doc="invoice">
+      <div>
+        <!-- Header -->
+        <div class="border-b-[3px] border-[#0a0a0a] pb-3.5 mb-5 flex justify-between items-start">
+          <div>
+            <div class="font-display font-black text-3xl tracking-tight leading-none uppercase">BI6DIGITAL</div>
+            <div class="font-mono-code text-[9pt] uppercase tracking-widest mt-1 text-neutral-700">
+              Custom Web Solutions • National City / San Diego
+            </div>
+          </div>
+
+          <div class="border-2 border-[#0a0a0a] min-w-[235px]">
+            <div class="bg-[#0a0a0a] text-white font-display font-extrabold text-[13pt] tracking-wider uppercase px-3 py-1 text-center">
+              INVOICE
+            </div>
+            <div class="p-2 font-mono-code text-[8.5pt] space-y-1">
+              <div class="flex justify-between">
+                <span class="font-bold">INVOICE #:</span>
+                <span contenteditable="true" class="sync-doc-no">BI6-001</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="font-bold">ISSUE DATE:</span>
+                <span contenteditable="true" class="sync-date">[Date]</span>
+              </div>
+              <div class="flex justify-between border-t border-[#0a0a0a] pt-1">
+                <span class="font-bold">DUE DATE:</span>
+                <span contenteditable="true" class="sync-due-date font-extrabold">[Upon Receipt]</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- From & Bill To Blocks -->
+        <div class="grid grid-cols-2 gap-4 mb-5">
+          <div class="border-2 border-[#0a0a0a] p-3">
+            <div class="font-mono-code text-[8pt] font-bold uppercase tracking-wider bg-neutral-100 border-b border-[#0a0a0a] -mx-3 -mt-3 px-3 py-1 mb-2">
+              From (Agency)
+            </div>
+            <div contenteditable="true" class="text-[9.5pt] leading-snug">
+              <strong>BI6DIGITAL</strong><br>
+              Biggie — Web Developer<br>
+              National City / San Diego, CA<br>
+              619-806-3504<br>
+              andersonbiggie2011@gmail.com<br>
+              bi6digital.com
+            </div>
+          </div>
+
+          <div class="border-2 border-[#0a0a0a] p-3">
+            <div class="font-mono-code text-[8pt] font-bold uppercase tracking-wider bg-neutral-100 border-b border-[#0a0a0a] -mx-3 -mt-3 px-3 py-1 mb-2">
+              Bill To (Client)
+            </div>
+            <div class="text-[9.5pt] leading-snug space-y-0.5">
+              <div><strong><span contenteditable="true" class="sync-client-name">[Client Name]</span></strong></div>
+              <div><span contenteditable="true" class="sync-business-name">[Business Name]</span></div>
+              <div><span contenteditable="true" class="sync-client-phone">[Client Phone]</span></div>
+              <div><span contenteditable="true" class="sync-client-email">[Client Email]</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Itemized Table -->
+        <table class="bi6-table text-[9.5pt] mb-4">
+          <thead>
+            <tr>
+              <th style="width: 54%;">Description / What It's For</th>
+              <th style="width: 12%; text-align: center;">Qty</th>
+              <th style="width: 17%; text-align: right;">Rate</th>
+              <th style="width: 17%; text-align: right;">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <strong contenteditable="true" id="invLineTitle">Custom Website Design &amp; Development — Custom Local Business Site</strong>
+                <div contenteditable="true" id="invLineSub" class="text-[8.8pt] text-neutral-700 mt-1">
+                  40% Upfront Deposit (Total Project Fee: $400.00 • Remaining 60% due on delivery)
+                </div>
+              </td>
+              <td style="text-align: center;" contenteditable="true">1</td>
+              <td style="text-align: right;" contenteditable="true" id="invLineRate">$160.00</td>
+              <td style="text-align: right; font-weight: 700;" contenteditable="true" id="invLineTotal">$160.00</td>
+            </tr>
+            <tr>
+              <td contenteditable="true" class="text-neutral-600 text-[9pt]">
+                Includes mobile-responsive build, up to 2 revision rounds &amp; basic local SEO
+              </td>
+              <td style="text-align: center;" contenteditable="true">—</td>
+              <td style="text-align: right;" contenteditable="true">Included</td>
+              <td style="text-align: right;" contenteditable="true">$0.00</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Totals Box -->
+        <div class="flex justify-end mb-5">
+          <div class="w-64 border-2 border-[#0a0a0a]">
+            <div class="flex justify-between px-3 py-1.5 text-[9.5pt] border-b border-[#0a0a0a]">
+              <span class="font-mono-code text-[8.5pt] uppercase font-bold">Subtotal</span>
+              <span contenteditable="true" id="invSubtotal">$160.00</span>
+            </div>
+            <div class="flex justify-between px-3 py-1.5 text-[9.5pt] border-b border-[#0a0a0a] text-neutral-700">
+              <span class="font-mono-code text-[8.5pt] uppercase">Project Total</span>
+              <span>$<span class="sync-price-total">400</span>.00</span>
+            </div>
+            <div class="flex justify-between items-center px-3 py-2 bg-[#0a0a0a] text-white">
+              <span class="font-mono-code text-[9pt] font-bold uppercase tracking-wider">Total Due</span>
+              <span contenteditable="true" id="invTotalDue" class="font-display font-extrabold text-[13pt]">$160.00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- How To Pay Box -->
+        <div class="border-[2.5px] border-[#0a0a0a] bg-neutral-50 p-3.5">
+          <div class="font-mono-code text-[9pt] font-bold uppercase tracking-wider mb-1">
+            HOW TO PAY
+          </div>
+          <p contenteditable="true" class="text-[9.5pt] leading-snug">
+            <strong>Local Cash Pickup</strong> (National City / San Diego area). Text or call Biggie at <strong>619-806-3504</strong> or email <strong>andersonbiggie2011@gmail.com</strong> to schedule a quick meetup. Please reference Invoice <strong>#<span class="sync-doc-no">BI6-001</span></strong>.
+          </p>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <footer class="border-t-2 border-[#0a0a0a] pt-2 flex justify-between items-center font-mono-code text-[8pt] uppercase text-neutral-700">
+        <span>BI6DIGITAL • Thank You For Your Business</span>
+        <span>bi6digital.com • Page 1 of 1</span>
+      </footer>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- DOCUMENT 4: THANK-YOU DOCUMENT                                        -->
+    <!-- ===================================================================== -->
+    <div class="max-w-[8.5in] mx-auto mb-2 mt-6 flex justify-between items-center no-print px-1">
+      <span class="font-mono-code text-xs font-bold uppercase tracking-wider bg-white border border-[#0a0a0a] px-2 py-0.5">
+        Document 04 / 04 — Project Complete &amp; Thank You
+      </span>
+      <button type="button" onclick="printSingleDoc('sheet-thankyou')" class="font-mono-code text-xs font-bold uppercase bg-white hover:bg-[#0a0a0a] hover:text-white border-2 border-[#0a0a0a] px-3 py-1 cursor-pointer transition-colors">
+        Print This Page Only
+      </button>
+    </div>
+
+    <section id="sheet-thankyou" class="doc-sheet" data-doc="thankyou">
+      <div>
+        <!-- Header -->
+        <div class="border-b-[3px] border-[#0a0a0a] pb-3.5 mb-6 flex justify-between items-end">
+          <div>
+            <div class="font-display font-black text-3xl tracking-tight leading-none uppercase">BI6DIGITAL</div>
+            <div class="font-mono-code text-[9pt] uppercase tracking-widest mt-1 text-neutral-700">
+              Custom Web Solutions • National City / San Diego
+            </div>
+          </div>
+          <div class="bg-[#0a0a0a] text-white font-mono-code text-[9pt] font-bold uppercase tracking-wider px-3 py-1">
+            PROJECT COMPLETE • THANK YOU
+          </div>
+        </div>
+
+        <!-- Editorial Thank You Hero -->
+        <div class="mb-6">
+          <div class="inline-block border border-[#0a0a0a] font-mono-code text-[8pt] font-bold uppercase tracking-widest px-2.5 py-0.5 mb-3">
+            SITE LAUNCHED &amp; OWNERSHIP TRANSFERRED
+          </div>
+          <h1 class="font-display font-black text-[28pt] leading-[1.08] tracking-tight mb-3">
+            Thank you for building with BI6DIGITAL, <span contenteditable="true" class="sync-client-name">[Client Name]</span>.
+          </h1>
+          <p contenteditable="true" class="text-[10.5pt] leading-relaxed text-neutral-800">
+            It was a pleasure creating the new website for <strong class="sync-business-name">[Business Name]</strong> (<span class="fill-token sync-client-url">[clientbusiness.com]</span>). Your site is live, mobile-ready, and built to help local customers find you and call faster—and full ownership is officially yours.
+          </p>
+        </div>
+
+        <!-- Two Bold Side-by-Side Action Cards -->
+        <div class="grid grid-cols-2 gap-4 mb-6">
+          <!-- Card 1: Leave a Quick Review -->
+          <div class="border-[2.5px] border-[#0a0a0a] p-4 flex flex-col justify-between">
+            <div>
+              <div class="bg-[#0a0a0a] text-white font-mono-code text-[8pt] font-bold uppercase tracking-wider px-2 py-0.5 inline-block mb-2.5">
+                01 • Quick Favor
+              </div>
+              <h2 class="font-display font-extrabold text-[14pt] leading-tight mb-2">
+                Leave a Quick Review
+              </h2>
+              <p contenteditable="true" class="text-[9.5pt] leading-snug text-neutral-800">
+                As an independent local web developer, honest client reviews help other small business owners trust my work. If you're happy with your new site, please leave a quick review right on my website:
+              </p>
+            </div>
+            <div class="mt-4 pt-2.5 border-t-2 border-[#0a0a0a] font-mono-code text-[9.5pt] font-extrabold">
+              → bi6digital.com
+            </div>
+          </div>
+
+          <!-- Card 2: Referral Ask -->
+          <div class="border-[2.5px] border-[#0a0a0a] p-4 flex flex-col justify-between bg-neutral-50">
+            <div>
+              <div class="border border-[#0a0a0a] bg-white font-mono-code text-[8pt] font-bold uppercase tracking-wider px-2 py-0.5 inline-block mb-2.5">
+                02 • Spread the Word
+              </div>
+              <h2 class="font-display font-extrabold text-[14pt] leading-tight mb-2">
+                Know Another Business Owner?
+              </h2>
+              <p contenteditable="true" class="text-[9.5pt] leading-snug text-neutral-800">
+                Know a friend, neighboring shop, or local contractor who needs a clean, fast website without bloated templates or agency prices? Send them my way—referrals keep BI6DIGITAL growing!
+              </p>
+            </div>
+            <div class="mt-4 pt-2.5 border-t-2 border-[#0a0a0a] font-mono-code text-[9pt] font-bold">
+              Text or share: 619-806-3504
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Contact Card & Bottom Rule -->
+      <div>
+        <div class="border-[2.5px] border-[#0a0a0a] p-4 mb-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <div class="font-mono-code text-[8pt] font-bold uppercase tracking-wider text-neutral-600">
+                Need Future Updates or Another Website?
+              </div>
+              <div class="font-display font-extrabold text-[13pt] mt-0.5">
+                Reach Biggie Anytime
+              </div>
+            </div>
+            <div class="font-mono-code text-[9pt] font-bold text-right leading-snug">
+              <div>PHONE / TEXT: 619-806-3504</div>
+              <div>EMAIL: andersonbiggie2011@gmail.com</div>
+              <div>WEB: bi6digital.com</div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="border-t-2 border-[#0a0a0a] pt-2 flex justify-between items-center font-mono-code text-[8pt] uppercase text-neutral-700">
+          <span>BI6DIGITAL • Custom Web Solutions</span>
+          <span>National City / San Diego • Page 1 of 1</span>
+        </footer>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const inputs = {
+        clientName: document.getElementById('inClientName'),
+        businessName: document.getElementById('inBusinessName'),
+        clientPhone: document.getElementById('inClientPhone'),
+        clientEmail: document.getElementById('inClientEmail'),
+        docNumber: document.getElementById('inDocNumber'),
+        date: document.getElementById('inDate'),
+        tier: document.getElementById('inTier'),
+        price: document.getElementById('inPrice'),
+        milestone: document.getElementById('inMilestone'),
+        dueDate: document.getElementById('inDueDate'),
+        timeline: document.getElementById('inTimeline'),
+        clientUrl: document.getElementById('inClientUrl'),
+      };
+
+      const toggleDrawerBtn = document.getElementById('toggleDrawerBtn');
+      const autoFillDrawer = document.getElementById('autoFillDrawer');
+      const resetDefaultsBtn = document.getElementById('resetDefaultsBtn');
+      const printAllBtn = document.getElementById('printAllBtn');
+      const tabButtons = document.querySelectorAll('.tab-btn');
+      const docSheets = document.querySelectorAll('.doc-sheet');
+
+      // Format currency helper
+      function formatMoney(num) {
+        const val = Number(num) || 0;
+        return val % 1 === 0 ? val.toFixed(0) : val.toFixed(2);
+      }
+
+      function formatMoneyExact(num) {
+        return (Number(num) || 0).toFixed(2);
+      }
+
+      // Sync shared inputs across all 4 documents
+      function syncAllDocuments() {
+        const clientName = inputs.clientName.value.trim() || '[Client Name]';
+        const businessName = inputs.businessName.value.trim() || '[Business Name]';
+        const clientPhone = inputs.clientPhone.value.trim() || '[Client Phone]';
+        const clientEmail = inputs.clientEmail.value.trim() || '[Client Email]';
+        const docNo = inputs.docNumber.value.trim() || 'BI6-001';
+        const dateVal = inputs.date.value.trim() || '[Date]';
+        const tierVal = inputs.tier.value.trim() || 'Custom Local Business Site';
+        const dueDateVal = inputs.dueDate.value.trim() || '[Upon Receipt]';
+        const timelineVal = inputs.timeline.value.trim() || '7–10 business days';
+        const clientUrlVal = inputs.clientUrl.value.trim() || '[clientbusiness.com]';
+
+        const total = Math.max(0, parseFloat(inputs.price.value) || 0);
+        const deposit = Math.round(total * 0.40 * 100) / 100;
+        const finalBal = Math.round((total - deposit) * 100) / 100;
+
+        document.querySelectorAll('.sync-client-name').forEach(el => el.textContent = clientName);
+        document.querySelectorAll('.sync-business-name').forEach(el => el.textContent = businessName);
+        document.querySelectorAll('.sync-client-phone').forEach(el => el.textContent = clientPhone);
+        document.querySelectorAll('.sync-client-email').forEach(el => el.textContent = clientEmail);
+        document.querySelectorAll('.sync-doc-no').forEach(el => el.textContent = docNo);
+        document.querySelectorAll('.sync-date').forEach(el => el.textContent = dateVal);
+        document.querySelectorAll('.sync-tier').forEach(el => el.textContent = tierVal);
+        document.querySelectorAll('.sync-due-date').forEach(el => el.textContent = dueDateVal);
+        document.querySelectorAll('.sync-timeline').forEach(el => el.textContent = timelineVal);
+        document.querySelectorAll('.sync-client-url').forEach(el => el.textContent = clientUrlVal);
+
+        document.querySelectorAll('.sync-price-total').forEach(el => el.textContent = formatMoney(total));
+        document.querySelectorAll('.sync-price-deposit').forEach(el => el.textContent = formatMoney(deposit));
+        document.querySelectorAll('.sync-price-final').forEach(el => el.textContent = formatMoney(finalBal));
+
+        document.getElementById('depositPreviewBadge').textContent =
+          `Total: $${formatMoney(total)} • 40% Deposit: $${formatMoney(deposit)} • 60% Final: $${formatMoney(finalBal)}`;
+
+        // Update Invoice Milestone Breakdown
+        const mode = inputs.milestone.value;
+        let dueAmount = deposit;
+        let subText = `40% Upfront Deposit (Total Project Fee: $${formatMoneyExact(total)} • Remaining 60% due on delivery)`;
+
+        if (mode === 'final') {
+          dueAmount = finalBal;
+          subText = `60% Final Delivery Balance (Total Project Fee: $${formatMoneyExact(total)} • 40% deposit paid)`;
+        } else if (mode === 'full') {
+          dueAmount = total;
+          subText = `100% Full Project Payment — Custom Website Design, Build & Deployment`;
+        }
+
+        document.getElementById('invLineTitle').textContent = `Custom Website Design & Development — ${tierVal}`;
+        document.getElementById('invLineSub').textContent = subText;
+        document.getElementById('invLineRate').textContent = `$${formatMoneyExact(dueAmount)}`;
+        document.getElementById('invLineTotal').textContent = `$${formatMoneyExact(dueAmount)}`;
+        document.getElementById('invSubtotal').textContent = `$${formatMoneyExact(dueAmount)}`;
+        document.getElementById('invTotalDue').textContent = `$${formatMoneyExact(dueAmount)}`;
+      }
+
+      // Attach listeners to all auto-fill inputs
+      Object.values(inputs).forEach(input => {
+        input.addEventListener('input', syncAllDocuments);
+        input.addEventListener('change', syncAllDocuments);
+      });
+
+      // Toggle Auto-Fill Drawer
+      toggleDrawerBtn.addEventListener('click', () => {
+        const isHidden = autoFillDrawer.classList.toggle('hidden');
+        toggleDrawerBtn.textContent = isHidden ? 'Show Auto-Fill' : 'Hide Auto-Fill';
+      });
+
+      // Document Filter Tabs
+      tabButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+
+          tabButtons.forEach(b => {
+            b.classList.remove('bg-[#0a0a0a]', 'text-white');
+            b.classList.add('text-[#0a0a0a]');
+          });
+          btn.classList.add('bg-[#0a0a0a]', 'text-white');
+          btn.classList.remove('text-[#0a0a0a]');
+
+          docSheets.forEach(sheet => {
+            const docType = sheet.getAttribute('data-doc');
+            const labelRow = sheet.previousElementSibling;
+            if (target === 'all' || target === docType) {
+              sheet.classList.remove('hidden', 'print-hidden');
+              if (labelRow) labelRow.classList.remove('hidden');
+            } else {
+              sheet.classList.add('hidden', 'print-hidden');
+              if (labelRow) labelRow.classList.add('hidden');
+            }
+          });
+        });
+      });
+
+      // Print all visible sheets
+      printAllBtn.addEventListener('click', () => {
+        window.print();
+      });
+
+      // Print a single specific sheet cleanly
+      window.printSingleDoc = function (sheetId) {
+        const previouslyHidden = [];
+        docSheets.forEach(sheet => {
+          if (sheet.id !== sheetId && !sheet.classList.contains('print-hidden')) {
+            sheet.classList.add('print-hidden');
+            previouslyHidden.push(sheet);
+          }
+        });
+
+        window.print();
+
+        // Restore visibility immediately after print dialog closes
+        setTimeout(() => {
+          previouslyHidden.forEach(sheet => sheet.classList.remove('print-hidden'));
+        }, 250);
+      };
+
+      // Reset Defaults
+      resetDefaultsBtn.addEventListener('click', () => {
+        inputs.clientName.value = '';
+        inputs.businessName.value = '';
+        inputs.clientPhone.value = '';
+        inputs.clientEmail.value = '';
+        inputs.docNumber.value = 'BI6-001';
+        inputs.date.value = '';
+        inputs.tier.value = 'Custom Local Business Site';
+        inputs.price.value = '400';
+        inputs.milestone.value = 'deposit';
+        inputs.dueDate.value = '';
+        inputs.timeline.value = '7–10 business days';
+        inputs.clientUrl.value = '';
+        syncAllDocuments();
+      });
+
+      // Initialize on load
+      syncAllDocuments();
+    })();
+  </script>
+</body>
+</html>
