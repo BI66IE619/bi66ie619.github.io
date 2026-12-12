@@ -574,6 +574,115 @@
       color: var(--ink);
     }
 
+    /* Reviews + Supabase form */
+    .review-layout {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .review-form {
+      border: 2px solid var(--line);
+      padding: 24px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.76rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border: 2px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Space Grotesk", system-ui, sans-serif;
+      font-size: 0.95rem;
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      outline: none;
+      background: var(--soft);
+    }
+
+    .field textarea {
+      min-height: 96px;
+      resize: vertical;
+    }
+
+    .form-status {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+      min-height: 1.2em;
+    }
+
+    .reviews-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .review-card {
+      border: 2px solid var(--line);
+      padding: 18px 20px;
+      background: var(--bg);
+    }
+
+    .review-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    .review-author {
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .review-role {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.74rem;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .review-stars {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: var(--ink);
+      color: var(--bg);
+      padding: 2px 8px;
+    }
+
+    .review-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
     /* Contact */
     .contact-box {
       border: 2px solid var(--line);
@@ -606,7 +715,7 @@
 
     @media (max-width: 920px) {
       .card { flex: 0 1 calc((100% - 20px) / 2); }
-      .two-col, .pricing-grid, .extras-list { grid-template-columns: 1fr; }
+      .two-col, .pricing-grid, .extras-list, .review-layout { grid-template-columns: 1fr; }
     }
 
     @media (max-width: 640px) {
@@ -629,6 +738,7 @@
           <li><a href="#work">Work</a></li>
           <li><a href="#about">About</a></li>
           <li><a href="#services">Pricing</a></li>
+          <li><a href="#reviews">Reviews</a></li>
           <li><a href="#contact">Contact</a></li>
         </ul>
       </nav>
@@ -1074,6 +1184,54 @@
       </div>
     </section>
 
+    <section id="reviews">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>Leave a Review</h2>
+          <span class="mono-note">Client &amp; user feedback</span>
+        </div>
+
+        <div class="review-layout">
+          <form class="review-form" id="review-form">
+            <div class="field">
+              <label for="reviewer-name">Your Name</label>
+              <input type="text" id="reviewer-name" name="reviewer_name" placeholder="First name or full name" required maxlength="80" />
+            </div>
+
+            <div class="field">
+              <label for="reviewer-role">Business or Role (Optional)</label>
+              <input type="text" id="reviewer-role" name="business_or_role" placeholder="Example: Contractor, Student, Detailing" maxlength="100" />
+            </div>
+
+            <div class="field">
+              <label for="review-rating">Rating</label>
+              <select id="review-rating" name="rating">
+                <option value="5">5 / 5 Stars</option>
+                <option value="4">4 / 5 Stars</option>
+                <option value="3">3 / 5 Stars</option>
+                <option value="2">2 / 5 Stars</option>
+                <option value="1">1 / 5 Stars</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="review-comment">Review</label>
+              <textarea id="review-comment" name="comment" placeholder="How was working with BI6DIGITAL?" required maxlength="600"></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-dark" id="review-submit">Post Review</button>
+            <div class="form-status" id="review-status" role="status" aria-live="polite"></div>
+          </form>
+
+          <div class="reviews-feed" id="reviews-feed">
+            <div class="review-card">
+              <p class="mono-note">Loading reviews...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="contact">
       <div class="wrap">
         <div class="contact-box">
@@ -1097,6 +1255,7 @@
     </div>
   </footer>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     document.getElementById("yr").textContent = new Date().getFullYear();
 
@@ -1114,6 +1273,117 @@
         toggleBtn.textContent = "Show Archive";
       }
     });
+
+    /* ================= SUPABASE REVIEWS ================= */
+    const SUPABASE_URL = "https://jzuhwvathcmnanfeybhc.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_ISj5QoAhd54cUkq9s-ejMg_yaK0knrJ";
+
+    const reviewsFeed = document.getElementById("reviews-feed");
+    const reviewForm = document.getElementById("review-form");
+    const reviewStatus = document.getElementById("review-status");
+    const reviewSubmit = document.getElementById("review-submit");
+
+    const hasSupabaseConfig =
+      SUPABASE_URL.startsWith("https://") &&
+      SUPABASE_ANON_KEY.length > 10;
+
+    const sb = hasSupabaseConfig && window.supabase
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    function escapeText(str) {
+      const div = document.createElement("div");
+      div.textContent = String(str ?? "");
+      return div.innerHTML;
+    }
+
+    function renderReviews(rows) {
+      if (!rows || rows.length === 0) {
+        reviewsFeed.innerHTML = `<div class="review-card"><p>No reviews posted yet. Be the first to leave one.</p></div>`;
+        return;
+      }
+
+      reviewsFeed.innerHTML = rows.map((r) => {
+        const stars = Math.min(5, Math.max(1, Number(r.rating) || 5));
+        const roleHtml = r.business_or_role
+          ? `<span class="review-role">${escapeText(r.business_or_role)}</span>`
+          : "";
+        return `
+          <article class="review-card">
+            <div class="review-top">
+              <div>
+                <span class="review-author">${escapeText(r.reviewer_name)}</span>
+                ${roleHtml ? ` · ${roleHtml}` : ""}
+              </div>
+              <span class="review-stars">${stars}/5 STARS</span>
+            </div>
+            <p>${escapeText(r.comment)}</p>
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function loadReviews() {
+      if (!sb) {
+        reviewsFeed.innerHTML = `<div class="review-card"><p>Add your Supabase URL and publishable key in the script to load live reviews.</p></div>`;
+        return;
+      }
+
+      const { data, error } = await sb
+        .from("reviews")
+        .select("id, reviewer_name, business_or_role, rating, comment, created_at")
+        .order("created_at", { ascending: false })
+        .limit(20);
+
+      if (error) {
+        reviewsFeed.innerHTML = `<div class="review-card"><p>Couldn't load reviews right now.</p></div>`;
+        return;
+      }
+
+      renderReviews(data);
+    }
+
+    reviewForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      if (!sb) {
+        reviewStatus.textContent = "Connect your Supabase URL and publishable key first.";
+        return;
+      }
+
+      const reviewerName = document.getElementById("reviewer-name").value.trim();
+      const businessOrRole = document.getElementById("reviewer-role").value.trim();
+      const rating = Number(document.getElementById("review-rating").value);
+      const comment = document.getElementById("review-comment").value.trim();
+
+      if (!reviewerName || !comment) {
+        reviewStatus.textContent = "Fill out your name and review first.";
+        return;
+      }
+
+      reviewSubmit.disabled = true;
+      reviewStatus.textContent = "Posting review...";
+
+      const { error } = await sb.from("reviews").insert({
+        reviewer_name: reviewerName,
+        business_or_role: businessOrRole || null,
+        rating,
+        comment
+      });
+
+      reviewSubmit.disabled = false;
+
+      if (error) {
+        reviewStatus.textContent = "Couldn't post review. Check your Supabase table and policies.";
+        return;
+      }
+
+      reviewForm.reset();
+      reviewStatus.textContent = "Review posted.";
+      await loadReviews();
+    });
+
+    loadReviews();
   </script>
 </body>
 </html>
